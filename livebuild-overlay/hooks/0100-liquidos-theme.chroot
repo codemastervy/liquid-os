@@ -11,16 +11,36 @@ for variant in Yaru Yaru-dark; do
   esac
 
   if [ ! -d "$src" ]; then
-    echo "[liquidos] WARNING: $src not found, skipping"
-    continue
+    # dconf sets Yaru-Liquid-dark as the default, so a missing theme would
+    # quietly ship the plain look.
+    echo "[liquidos] ERROR: $src not found" >&2
+    exit 1
   fi
 
   cp -a "$src" "$dst"
 
+  # Otherwise the copy still calls itself "Yaru" in Tweaks.
+  if [ -f "$dst/index.theme" ]; then
+    name=$(basename "$dst")
+    sed -i -e "s/^Name=.*/Name=$name/" -e "s/^GtkTheme=.*/GtkTheme=$name/" "$dst/index.theme"
+  fi
+
+  # The two variants need opposite glass: the light one keeps Yaru's dark
+  # text, so dark panels behind it would make it unreadable.
+  # "ink" is what edges and buttons are drawn with.
+  case "$variant" in
+    Yaru)
+      window="rgba(250, 250, 255, 0.78)"; bar="rgba(255, 255, 255, 0.6)"
+      side="rgba(240, 240, 250, 0.6)"; ink="0, 0, 0" ;;
+    Yaru-dark)
+      window="rgba(30, 30, 42, 0.62)"; bar="rgba(40, 40, 56, 0.5)"
+      side="rgba(24, 24, 34, 0.5)"; ink="255, 255, 255" ;;
+  esac
+
   for gtkver in gtk-3.0 gtk-4.0; do
     css="$dst/$gtkver/gtk.css"
     [ -f "$css" ] || continue
-    cat >> "$css" <<'EOF'
+    cat >> "$css" <<EOF
 
 /* --- Liquid Glass overrides (Liquid OS) --- */
 window.background,
@@ -29,12 +49,12 @@ headerbar,
 popover,
 .popover,
 .view {
-  background-color: rgba(30, 30, 42, 0.62);
+  background-color: $window;
 }
 
 headerbar, .titlebar {
-  background-color: rgba(40, 40, 56, 0.5);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background-color: $bar;
+  border-bottom: 1px solid rgba($ink, 0.08);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
@@ -43,17 +63,17 @@ window.background {
 }
 
 button {
-  background-color: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background-color: rgba($ink, 0.06);
+  border: 1px solid rgba($ink, 0.12);
   border-radius: 10px;
 }
 
 button:hover {
-  background-color: rgba(255, 255, 255, 0.12);
+  background-color: rgba($ink, 0.12);
 }
 
 .sidebar-pane, list {
-  background-color: rgba(24, 24, 34, 0.5);
+  background-color: $side;
 }
 EOF
   done

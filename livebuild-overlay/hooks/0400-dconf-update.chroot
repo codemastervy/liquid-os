@@ -1,4 +1,11 @@
 #!/bin/sh
 set -e
 mkdir -p /etc/dconf/db/local.d
-dconf update || true
+dconf update
+
+# Without the compiled database none of the Liquid OS defaults apply: no theme,
+# no wallpaper, no blur.
+if [ ! -s /etc/dconf/db/local ]; then
+  echo "[liquidos] ERROR: dconf did not compile the Liquid OS defaults" >&2
+  exit 1
+fi
