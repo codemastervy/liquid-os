@@ -38,7 +38,8 @@ translucent look:
   blur whatever's behind them in real time, not just a tinted overlay.
 - **A liquid-glass wallpaper**, painted procedurally (soft blurred color
   blobs over a deep gradient) rather than a static image, so it's regenerated
-  fresh on every build. The same artwork carries over into the GRUB
+  fresh on every build. Three more colour schemes (Reef, Ember and Dawn) are
+  in Settings > Appearance. The same artwork carries over into the GRUB
   background and the Plymouth boot splash, so the look is consistent from
   power-on to desktop.
 
@@ -50,6 +51,7 @@ translucent look:
 - Ubuntu's real installer (`ubiquity`) with an "Install Liquid OS" desktop
   icon — partitioning, locale, user account, the works. This is a live image
   you can install to a disk, not just a demo you boot and discard.
+- Automatic security updates from Ubuntu's own archive.
 - The Liquid Glass theme, wallpaper, and extension set up as the defaults out
   of the box — no manual setup after install.
 
@@ -68,12 +70,21 @@ local build environment needed on your end.
   cat Liquid-OS-*.iso.part-* > Liquid-OS.iso
   sha256sum -c Liquid-OS-*.iso.sha256
   ```
+  `scripts/try-in-qemu.sh` does both for you, see **Try it**.
 - **Build it yourself:** go to **Actions → Build Liquid OS ISO → Run
   workflow**, wait for it to finish (a full desktop build typically takes
   15–30 minutes), then grab the `liquid-os-iso` artifact from that run.
 
 ## Try it
 
+- **The quick way:** with [QEMU](https://www.qemu.org/) installed, this joins
+  the downloaded parts, checks them against the published SHA256 and boots
+  the live session with enough memory:
+
+  ```sh
+  scripts/try-in-qemu.sh Liquid-OS-*.iso.part-00
+  scripts/try-in-qemu.sh --disk test.qcow2 Liquid-OS.iso   # adds a disk to install to
+  ```
 - **Live session:** boot the ISO as-is — in a VM (UTM, VirtualBox, VMware) or
   from a USB stick (Balena Etcher, Rufus, `dd`) — to try the desktop without
   touching your disk. In UTM on Apple Silicon: create a new VM using
@@ -90,7 +101,10 @@ local build environment needed on your end.
 .github/workflows/build-iso.yml   CI pipeline: installs live-build, generates
                                    the wallpaper, merges the overlay below
                                    into a live-build config, runs `lb build`.
+.github/workflows/check.yml       Lint and tests, on every pull request.
 scripts/generate-wallpaper.py     Procedural liquid-glass wallpaper generator.
+scripts/try-in-qemu.sh            Joins, checks and boots a downloaded ISO.
+tests/                            Quick checks of the overlay and scripts.
 livebuild-overlay/
   package-lists/                  Packages installed via apt during the
                                    build: full ubuntu-desktop, the ubiquity
@@ -157,9 +171,39 @@ actually does. The findings that cost the most time:
   isolinux config, and only then runs `lb binary`.
   ([`ca190d1`](../../commit/ca190d1))
 
+- **Installed systems never got security updates.** `os-release` sets
+  `ID=liquidos`, so `lsb_release -is` prints `Liquidos`, and Ubuntu's
+  `unattended-upgrades` only installs from `${distro_id}:noble-security`. That
+  became `Liquidos:noble-security`, which matches nothing and reports nothing.
+  The same name made "Software & Updates" stop with
+  `NoDistroTemplateException`. The image now names Ubuntu's archive outright,
+  and the build fails if it doesn't. **Systems installed from v1.0.1 or older
+  still have this**; see below.
+
 A related lesson in verification: `packages.ubuntu.com` returns HTTP 200 for
 "No such package", so an early check for a package that didn't exist passed on
 the status code alone. Checking response *content* replaced it.
+
+## Already running v1.0.1 or older?
+
+Automatic security updates are not reaching you. Either run
+`sudo apt update && sudo apt upgrade` yourself regularly, or turn them on:
+
+```sh
+sudo curl -fLo /etc/apt/apt.conf.d/52liquidos-updates \
+  https://raw.githubusercontent.com/codemastervy/liquid-os/main/livebuild-overlay/includes.chroot/etc/apt/apt.conf.d/52liquidos-updates
+sudo unattended-upgrade --dry-run --debug | grep "Allowed origins"   # should list origin=Ubuntu
+```
+
+## Changing it
+
+The checks take seconds, where a build takes 15–30 minutes or more:
+
+```sh
+pip install pillow
+python3 -m unittest discover tests
+python3 scripts/generate-wallpaper.py --palette ember --seed 3 --size 1920x1080 out.png
+```
 
 ## Notes / known limitations
 
