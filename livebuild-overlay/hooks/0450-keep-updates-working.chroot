@@ -1,0 +1,34 @@
+#!/bin/sh
+set -e
+
+# Liquid OS has its own ID in /etc/os-release, so `lsb_release -is` prints
+# "Liquidos". Two Ubuntu tools use that name to find Ubuntu's own archive:
+#
+# 1. unattended-upgrades only installs from "${distro_id}:noble-security".
+#    With our ID that is "Liquidos:noble-security", which matches nothing, so
+#    an installed system never got automatic security updates -- without any
+#    error. includes.chroot/etc/apt/apt.conf.d/52liquidos-updates names
+#    Ubuntu's archive outright.
+#
+# 2. "Software & Updates" and add-apt-repository look for a template named
+#    after the ID and stop with NoDistroTemplateException when there is none.
+#    Give them Ubuntu's, and Ubuntu's release list, which the template reads.
+
+id=$(lsb_release -is)
+templates=/usr/share/python-apt/templates
+if [ -f "$templates/Ubuntu.info" ]; then
+  ln -sf Ubuntu.info "$templates/$id.info"
+  ln -sf Ubuntu.mirrors "$templates/$id.mirrors"
+  ln -sf ubuntu.csv "/usr/share/distro-info/$(echo "$id" | tr '[:upper:]' '[:lower:]').csv"
+  python3 -c '
+from aptsources import distro, sourceslist
+distro.get_distro().get_sources(sourceslist.SourcesList())'
+  echo "[liquidos] apt sources template for $id points at Ubuntu's"
+fi
+
+# Fail the build rather than ship an image that silently stops updating.
+apt-config dump | grep -q 'Unattended-Upgrade::Origins-Pattern.*origin=Ubuntu.*-security' || {
+  echo "[liquidos] ERROR: automatic security updates are not set up" >&2
+  exit 1
+}
+echo "[liquidos] automatic security updates come from Ubuntu's archive"

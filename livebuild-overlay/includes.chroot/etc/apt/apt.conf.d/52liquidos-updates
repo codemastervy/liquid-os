@@ -1,0 +1,8 @@
+// Liquid OS installs from Ubuntu's archive, but has its own distro ID, so the
+// "${distro_id}:..." entries in 50unattended-upgrades never match. These add
+// Ubuntu's release and security pockets by name.
+// See hooks/0450-keep-updates-working.chroot.
+Unattended-Upgrade::Origins-Pattern {
+	"origin=Ubuntu,archive=${distro_codename}";
+	"origin=Ubuntu,archive=${distro_codename}-security";
+};

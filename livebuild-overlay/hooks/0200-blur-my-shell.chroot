@@ -7,6 +7,9 @@ DEST="/usr/share/gnome-shell/extensions/${UUID}"
 # hook has to unpack differs between releases. v68 declares shell-version
 # 46/47/48, and 24.04 ships GNOME Shell 46.
 TAG="v68"
+# The commit v68 pointed at when it was checked. A tag can be moved, and this
+# code runs inside every user's desktop session.
+COMMIT="cacee8384dab3fc317bc2519d91a35c5e69e8e79"
 
 install_from_source() {
   TMP=$(mktemp -d)
@@ -14,6 +17,12 @@ install_from_source() {
 
   git clone --depth 1 --branch "$TAG" \
     https://github.com/aunetx/blur-my-shell.git "$TMP/bms" || return 1
+
+  got=$(git -C "$TMP/bms" rev-parse HEAD)
+  if [ "$got" != "$COMMIT" ]; then
+    echo "[liquidos] ERROR: blur-my-shell $TAG is now $got, expected $COMMIT" >&2
+    exit 1
+  fi
 
   src="$TMP/bms"
   # The repo is NOT laid out like an installed extension: extension.js and
